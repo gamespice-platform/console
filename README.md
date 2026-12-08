@@ -6,10 +6,31 @@ A GameSpice addon (MIT, built with Claude Code) with two offline headless tests,
 
 GameSpice Console is a console, not a command system. GameSpice Server already has commands, cvars, permissions, aliases and completion, and a second copy would drift. GameSpice Console owns the key, line editing, history, scrollback and drawing, and asks sources to run the line.
 
-## Install
+## Install / Getting started
 
 1. Copy `addons/gs_console/` and `addons/gs_core/` into your project.
 2. Enable gs-console in *Project > Project Settings > Plugins*.
+
+```bash
+git clone https://github.com/gamespice-platform/console
+cp -r console/addons/gs_console your-project/addons/   # then enable the plugin
+```
+
+## What it does
+
+| Class | What it does |
+| --- | --- |
+| `GSConsoleBridge` | Wraps anything that can already run a command line, without naming its class. |
+| `GSConsoleBuffer` | The scrollback and the input history. |
+| `GSConsoleConfig` | Everything about the console a player or an operator can change. |
+| `GSConsoleController` | The console's whole behaviour, with no [Control] anywhere in it. |
+| `GSConsoleKit` | The console a game client builds, built in one call: the key, the panel, `help`, `clear`, `settings`, every setting by its own name, and the server's console when one is running in this process. |
+| `GSConsoleLine` | Splitting a console line, and hiding the half of it that is a secret. |
+| `GSConsoleLocal` | The client's own commands and variables. |
+| `GSConsolePanel` | The console on screen. Built in code, themed by nothing, drawn by the engine. |
+| `GSConsoleProfileEdit` | The `profile_edit` command: live edits to GameSpice Core's [GSProfileRuntime], from a console. |
+| `GSConsoleRemote` | A source that puts the line on a wire: RCON, a chat command, a module's own message. |
+| `GSConsoleSource` | Something a console line can be sent to. |
 
 ## Sources
 
@@ -111,6 +132,12 @@ Every game in the collection vendors it:
 - [Look At Me](https://zeesgames.com/look-at-me)
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/console-kit.md`](docs/console-kit.md): GSConsoleKit.
+- [`docs/design.md`](docs/design.md): Design.
+- [`docs/history.md`](docs/history.md): History.
 
 ## Status
 
