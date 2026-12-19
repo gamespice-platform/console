@@ -14,10 +14,7 @@ addons/gs_console/gs_console_plugin.gd::long_block	1
 addons/gs_console/runtime/gs_console_controller.gd::banner	6
 addons/gs_console/runtime/gs_console_controller.gd::long_block	11
 addons/gs_console/runtime/gs_console_kit.gd::long_block	1
-addons/gs_console/runtime/gs_console_panel.gd::banner	2
-addons/gs_console/runtime/gs_console_panel.gd::history	1
-addons/gs_console/runtime/gs_console_panel.gd::long_block	5
-examples/console_selftest.gd::banner	10
+addons/gs_console/runtime/gs_console_panel.gd::long_block	4
 examples/console_selftest.gd::history	3
 examples/console_selftest.gd::long_block	3
 fixtures/fake_settings.gd::long_block	1

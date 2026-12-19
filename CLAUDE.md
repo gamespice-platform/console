@@ -34,9 +34,10 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first.
 | `GSConsoleConfig` | the key, sizes and colours; a `GSConfig` |
 | `GSConsoleController` | everything, with no `Control` in it |
 | `GSConsolePanel` | the `Control` that draws it; also `is_open`/`close`/`closed`, the shape a menu's overlay list duck-types |
+| `GSConsoleStyle` | static styling and line formatting helpers for the panel (`runtime/`) |
 | `GSConsoleKit` | the console a game client builds, in one call |
 
-`core/` holds the sources, line, buffer and config; `runtime/` the controller, panel and kit; `examples/console_selftest.tscn` is the suite and `examples/cfg_selftest.tscn` covers the yml layout (new path, flat shim, server layer).
+`core/` holds the sources, line, buffer and config; `runtime/` the controller, panel and kit; `examples/console_selftest.tscn` is the suite (the panel section lives in `examples/console_panel_checks.gd`) and `examples/cfg_selftest.tscn` covers the yml layout (new path, flat shim, server layer).
 
 ## Running and testing
 

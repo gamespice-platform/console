@@ -78,14 +78,13 @@ var _title: Label = null
 
 var _font: SystemFont = null
 var _accent := Color(0.36, 0.78, 1.0)
-
 var _min_level: int = GSConsoleBuffer.Level.TRACE
 var _needle := ""
 
-# Drawing state. _seq is the newest buffer line this view has been given; _pending holds
-# lines that arrived since the last frame, drawn together in one append.
+# _seq: newest buffer line given to this view; _pending: lines awaiting one append.
 var _seq := 0
 var _pending: Array[Dictionary] = []
+var _flush_queued := false
 var _dirty := true
 var _drawn := 0
 var _showing_empty := false
@@ -126,8 +125,6 @@ func _ready() -> void:
 	_apply_visible(false, true)
 
 
-# --- Building ---------------------------------------------------------------
-
 func _cfg() -> GSConsoleConfig:
 	return controller.config if controller != null and controller.config != null else GSConsoleConfig.new()
 
@@ -140,32 +137,12 @@ func _build() -> void:
 
 	_root = PanelContainer.new()
 	_root.name = "ConsoleRoot"
-	# Anchored to the top, sized as a fraction of the screen. Offsets explicitly, not a
-	# preset: a preset leaves them at zero and the whole console lays out inside nothing.
-	_root.anchor_left = 0.0
+	# Anchored to the top and sized by _layout() through its offsets; a preset would leave
+	# them at zero and the console would lay out inside nothing.
 	_root.anchor_right = 1.0
-	_root.anchor_top = 0.0
-	_root.anchor_bottom = 0.0
-	_root.offset_left = 0.0
-	_root.offset_right = 0.0
-	_root.offset_top = 0.0
-	_root.offset_bottom = 0.0
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.062, 0.078, cfg.background_opacity)
-	style.border_color = Color(1, 1, 1, 0.07)
-	style.set_border_width_all(1)
-	style.border_width_bottom = 2
-	style.corner_radius_bottom_left = cfg.corner_radius
-	style.corner_radius_bottom_right = cfg.corner_radius
-	style.shadow_color = Color(0, 0, 0, 0.45)
-	style.shadow_size = 18
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 8
-	style.content_margin_bottom = 2
-	_root.add_theme_stylebox_override("panel", style)
+	_root.add_theme_stylebox_override("panel", GSConsoleStyle.panel_box(cfg))
 	add_child(_root)
 
 	var column := VBoxContainer.new()
@@ -182,6 +159,34 @@ func _build() -> void:
 	holder.clip_contents = true
 	column.add_child(holder)
 
+	_build_output(holder, cfg)
+
+	_suggest = RichTextLabel.new()
+	_suggest.bbcode_enabled = true
+	_suggest.fit_content = true
+	_suggest.scroll_active = false
+	_suggest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_suggest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_suggest.visible = false
+	_suggest.add_theme_font_override("normal_font", _font)
+	_suggest.add_theme_font_size_override("normal_font_size", maxi(8, cfg.font_size - 1))
+	column.add_child(_suggest)
+
+	column.add_child(_build_input_row(cfg))
+
+	_grip = Control.new()
+	_grip.custom_minimum_size = Vector2(0, 12)
+	_grip.mouse_default_cursor_shape = Control.CURSOR_VSIZE
+	_grip.mouse_filter = Control.MOUSE_FILTER_STOP if cfg.resizable else Control.MOUSE_FILTER_IGNORE
+	_grip.visible = cfg.resizable
+	_grip.draw.connect(_draw_grip)
+	_grip.gui_input.connect(_on_grip_input)
+	_grip.mouse_entered.connect(_grip.queue_redraw)
+	_grip.mouse_exited.connect(_grip.queue_redraw)
+	column.add_child(_grip)
+
+
+func _build_output(holder: Control, cfg: GSConsoleConfig) -> void:
 	_output = RichTextLabel.new()
 	_output.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_output.bbcode_enabled = true
@@ -215,33 +220,9 @@ func _build() -> void:
 	_jump.offset_right = -16
 	_jump.offset_top = -10
 	_jump.offset_bottom = -10
-	_style_button(_jump, true)
+	GSConsoleStyle.button(_jump, _font, _accent, cfg.font_size, true)
 	_jump.pressed.connect(_jump_to_bottom)
 	holder.add_child(_jump)
-
-	_suggest = RichTextLabel.new()
-	_suggest.bbcode_enabled = true
-	_suggest.fit_content = true
-	_suggest.scroll_active = false
-	_suggest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_suggest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_suggest.visible = false
-	_suggest.add_theme_font_override("normal_font", _font)
-	_suggest.add_theme_font_size_override("normal_font_size", maxi(8, cfg.font_size - 1))
-	column.add_child(_suggest)
-
-	column.add_child(_build_input_row(cfg))
-
-	_grip = Control.new()
-	_grip.custom_minimum_size = Vector2(0, 12)
-	_grip.mouse_default_cursor_shape = Control.CURSOR_VSIZE
-	_grip.mouse_filter = Control.MOUSE_FILTER_STOP if cfg.resizable else Control.MOUSE_FILTER_IGNORE
-	_grip.visible = cfg.resizable
-	_grip.draw.connect(_draw_grip)
-	_grip.gui_input.connect(_on_grip_input)
-	_grip.mouse_entered.connect(_grip.queue_redraw)
-	_grip.mouse_exited.connect(_grip.queue_redraw)
-	column.add_child(_grip)
 
 
 func _build_toolbar(cfg: GSConsoleConfig) -> Control:
@@ -255,7 +236,7 @@ func _build_toolbar(cfg: GSConsoleConfig) -> Control:
 	title.add_theme_color_override("font_color", _accent)
 	row.add_child(title)
 	_title = title
-	row.add_child(_spacer(10))
+	row.add_child(GSConsoleStyle.spacer(10))
 
 	var group := ButtonGroup.new()
 	for f in _FILTERS:
@@ -265,12 +246,12 @@ func _build_toolbar(cfg: GSConsoleConfig) -> Control:
 		b.button_group = group
 		b.focus_mode = Control.FOCUS_NONE
 		b.button_pressed = int(f[1]) == _min_level
-		_style_button(b, false)
+		GSConsoleStyle.button(b, _font, _accent, cfg.font_size, false)
 		var level: int = f[1]
 		b.pressed.connect(func() -> void: _set_level(level))
 		row.add_child(b)
 
-	row.add_child(_spacer(8))
+	row.add_child(GSConsoleStyle.spacer(8))
 
 	_search = LineEdit.new()
 	_search.placeholder_text = "Filter lines"
@@ -278,7 +259,7 @@ func _build_toolbar(cfg: GSConsoleConfig) -> Control:
 	_search.custom_minimum_size = Vector2(70, 0)
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.size_flags_stretch_ratio = 0.0
-	_style_line_edit(_search, cfg.font_size - 1, 6)
+	GSConsoleStyle.line_edit(_search, _font, _accent, cfg.font_size - 1, 6)
 	_search.text_changed.connect(_on_search_changed)
 	_search.gui_input.connect(_on_search_key)
 	row.add_child(_search)
@@ -297,7 +278,7 @@ func _build_toolbar(cfg: GSConsoleConfig) -> Control:
 	_copy.text = "Copy"
 	_copy.focus_mode = Control.FOCUS_NONE
 	_copy.tooltip_text = "Copy the selection, or every line shown"
-	_style_button(_copy, false)
+	GSConsoleStyle.button(_copy, _font, _accent, cfg.font_size, false)
 	_copy.pressed.connect(_on_copy)
 	row.add_child(_copy)
 
@@ -305,7 +286,7 @@ func _build_toolbar(cfg: GSConsoleConfig) -> Control:
 	clear.text = "Clear"
 	clear.focus_mode = Control.FOCUS_NONE
 	clear.tooltip_text = "Empty the scrollback (Ctrl+L)"
-	_style_button(clear, false)
+	GSConsoleStyle.button(clear, _font, _accent, cfg.font_size, false)
 	clear.pressed.connect(_on_clear)
 	row.add_child(clear)
 	return row
@@ -339,7 +320,7 @@ func _build_input_row(cfg: GSConsoleConfig) -> Control:
 	_input = LineEdit.new()
 	_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_input.placeholder_text = "Type a command, or help   ·   Tab completes   ·   ↑ ↓ history"
-	_style_line_edit(_input, cfg.font_size, 4, true)
+	GSConsoleStyle.line_edit(_input, _font, _accent, cfg.font_size, 4, true)
 	_input.caret_blink = true
 	# Godot's own history would fight the controller's, and the controller's is the one
 	# with the rules -- adjacent duplicates suppressed, the draft kept.
@@ -353,74 +334,6 @@ func _build_input_row(cfg: GSConsoleConfig) -> Control:
 	row.add_child(_input)
 	return wrap
 
-
-func _spacer(width: float) -> Control:
-	var s := Control.new()
-	s.custom_minimum_size = Vector2(width, 0)
-	return s
-
-
-func _style_line_edit(edit: LineEdit, size: int, pad: int, bare: bool = false) -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0, 0, 0, 0.0 if bare else 0.28)
-	box.set_corner_radius_all(6)
-	box.content_margin_left = pad
-	box.content_margin_right = pad
-	box.content_margin_top = 3
-	box.content_margin_bottom = 3
-	if not bare:
-		box.set_border_width_all(1)
-		box.border_color = Color(1, 1, 1, 0.08)
-	edit.add_theme_stylebox_override("normal", box)
-	var focus := box.duplicate() as StyleBoxFlat
-	if not bare:
-		focus.border_color = Color(_accent, 0.7)
-	edit.add_theme_stylebox_override("focus", focus)
-	edit.add_theme_stylebox_override("read_only", box)
-	edit.add_theme_font_override("font", _font)
-	edit.add_theme_font_size_override("font_size", size)
-	edit.add_theme_color_override("font_color", Color(0.93, 0.95, 0.98))
-	edit.add_theme_color_override("font_placeholder_color", Color(0.42, 0.47, 0.55))
-	edit.add_theme_color_override("caret_color", _accent)
-	edit.add_theme_color_override("selection_color", Color(_accent, 0.35))
-
-
-func _style_button(b: Button, solid: bool) -> void:
-	var cfg := _cfg()
-	var make := func(bg: Color, border: Color) -> StyleBoxFlat:
-		var s := StyleBoxFlat.new()
-		s.bg_color = bg
-		s.set_corner_radius_all(14 if solid else 6)
-		s.set_border_width_all(1)
-		s.border_color = border
-		s.content_margin_left = 10
-		s.content_margin_right = 10
-		s.content_margin_top = 3
-		s.content_margin_bottom = 3
-		return s
-	var clear := Color(0, 0, 0, 0)
-	if solid:
-		b.add_theme_stylebox_override("normal", make.call(Color(_accent, 0.92), clear))
-		b.add_theme_stylebox_override("hover", make.call(_accent.lightened(0.15), clear))
-		b.add_theme_stylebox_override("pressed", make.call(_accent.darkened(0.15), clear))
-		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(k, Color(0.04, 0.07, 0.1))
-	else:
-		b.add_theme_stylebox_override("normal", make.call(clear, clear))
-		b.add_theme_stylebox_override("hover", make.call(Color(1, 1, 1, 0.07), clear))
-		b.add_theme_stylebox_override("pressed", make.call(Color(_accent, 0.2), Color(_accent, 0.45)))
-		b.add_theme_stylebox_override("hover_pressed", make.call(Color(_accent, 0.28), Color(_accent, 0.55)))
-		b.add_theme_stylebox_override("focus", make.call(clear, clear))
-		b.add_theme_color_override("font_color", Color(0.62, 0.67, 0.75))
-		b.add_theme_color_override("font_hover_color", Color(0.9, 0.93, 0.97))
-		b.add_theme_color_override("font_pressed_color", _accent)
-		b.add_theme_color_override("font_hover_pressed_color", _accent.lightened(0.2))
-	b.add_theme_font_override("font", _font)
-	b.add_theme_font_size_override("font_size", maxi(8, cfg.font_size - 3))
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-
-
-# --- The shape a menu's overlay list duck-types ------------------------------
 
 func is_open() -> bool:
 	return controller != null and controller.is_open()
@@ -445,17 +358,17 @@ func _bind(c: GSConsoleController) -> void:
 	_dirty = true
 
 
-# --- Drawing ----------------------------------------------------------------
-
 func _on_line(_text: String, _level: int) -> void:
-	# Not drawn here: a line is queued and the next frame draws everything queued in one
-	# append. A hidden console just notes that it is behind, and catches up when opened.
+	# Queued and drawn together at the end of the frame. A hidden console notes that it is
+	# behind and catches up when opened.
 	if not visible or _dirty:
 		_dirty = true
 		return
 	_pending.append_array(controller.buffer.since(_seq, _min_level))
 	_seq = controller.buffer.last_seq()
-	set_process(true)
+	if not _flush_queued:
+		_flush_queued = true
+		_flush.call_deferred()
 
 
 func _on_cleared() -> void:
@@ -470,6 +383,7 @@ func _on_cleared() -> void:
 ## Draws the whole view again from the buffer. Only for the things that change what is in
 ## it -- a filter, a search, a clear, a trim, opening after being closed -- never for a line.
 func _rebuild(to_bottom: bool) -> void:
+	var cfg := _cfg()
 	if controller == null or _output == null:
 		return
 	var keep := _bar.value
@@ -488,7 +402,7 @@ func _rebuild(to_bottom: bool) -> void:
 	else:
 		var sb := PackedStringArray()
 		for e in entries:
-			sb.append(_format(e))
+			sb.append(GSConsoleStyle.line(int(e["level"]), int(e["at"]), str(e["text"]), _accent, _needle, cfg.show_timestamps))
 		_output.append_text("\n".join(sb))
 		_drawn = entries.size()
 	_dirty = false
@@ -507,6 +421,8 @@ func _rebuild(to_bottom: bool) -> void:
 
 
 func _flush() -> void:
+	var cfg := _cfg()
+	_flush_queued = false
 	if _pending.is_empty():
 		return
 	var batch := _pending
@@ -522,7 +438,7 @@ func _flush() -> void:
 
 	var sb := PackedStringArray()
 	for e in batch:
-		sb.append(_format(e))
+		sb.append(GSConsoleStyle.line(int(e["level"]), int(e["at"]), str(e["text"]), _accent, _needle, cfg.show_timestamps))
 	# Each line ends in a newline, which is what starts the next paragraph; the first
 	# line drawn has nothing before it to separate from.
 	_output.append_text(("\n" if _drawn > 0 else "") + "\n".join(sb))
@@ -530,6 +446,7 @@ func _flush() -> void:
 
 	if _follow:
 		_snap = 3
+		set_process(true)
 		if _drawn > int(visible_lines * TRIM_SLACK):
 			_rebuild(true)
 			return
@@ -542,70 +459,6 @@ func _flush() -> void:
 			return
 	_refresh_chrome()
 
-
-func _format(entry: Dictionary) -> String:
-	var level := int(entry["level"])
-	var text := str(entry["text"])
-	var hex := _accent.to_html(false)
-	var head := ""
-	if _cfg().show_timestamps:
-		var s := int(entry["at"]) / 1000
-		head = "[color=#4b5466]%d:%02d[/color]  " % [s / 60, s % 60]
-
-	var tag := "    "
-	var color := ""
-	match level:
-		GSConsoleBuffer.Level.ERROR:
-			tag = "ERR "
-			color = "#ff7a7a"
-		GSConsoleBuffer.Level.WARN:
-			tag = "WRN "
-			color = "#ffc857"
-		GSConsoleBuffer.Level.DEBUG:
-			tag = "DBG "
-			color = "#7c879a"
-		GSConsoleBuffer.Level.TRACE:
-			tag = "TRC "
-			color = "#667184"
-		GSConsoleBuffer.Level.ECHO:
-			tag = "›   "
-			color = "#" + hex
-			if text.begins_with("] "):
-				text = text.substr(2)
-
-	var body := _highlight(text)
-	if level == GSConsoleBuffer.Level.ECHO:
-		body = "[b]%s[/b]" % body
-	if color == "":
-		return "%s%s%s" % [head, tag, body]
-	# The tag is the level's colour; the body is too for the loud levels, and left plain
-	# for debug and trace, which are dim already.
-	var tag_part := "[color=%s]%s[/color]" % [color, tag]
-	if level == GSConsoleBuffer.Level.ERROR or level == GSConsoleBuffer.Level.WARN or level == GSConsoleBuffer.Level.ECHO:
-		return "%s%s[color=%s]%s[/color]" % [head, tag_part, color, body]
-	return "%s%s[color=%s]%s[/color]" % [head, tag_part, color, body]
-
-
-## [param text] escaped for bbcode, with every match of the search wrapped in a highlight.
-func _highlight(text: String) -> String:
-	if _needle == "":
-		return text.replace("[", "[lb]")
-	var lower := text.to_lower()
-	var needle := _needle.to_lower()
-	var out := ""
-	var from := 0
-	while true:
-		var at := lower.find(needle, from)
-		if at < 0:
-			break
-		out += text.substr(from, at - from).replace("[", "[lb]")
-		out += "[bgcolor=#%s][color=#0b0e14]%s[/color][/bgcolor]" % [
-			Color(_accent, 0.9).to_html(false), text.substr(at, needle.length()).replace("[", "[lb]")]
-		from = at + needle.length()
-	return out + text.substr(from).replace("[", "[lb]")
-
-
-# --- Scrolling --------------------------------------------------------------
 
 func _at_bottom() -> bool:
 	return _bar.value + _bar.page >= _bar.max_value - 4.0
@@ -654,8 +507,6 @@ func _refresh_chrome() -> void:
 		_count.text = "%d / %d" % [shown, total] if shown != total else "%d lines" % total
 
 
-# --- Visibility and animation ------------------------------------------------
-
 func _height() -> float:
 	return size.y * clampf(_cfg().height_fraction, MIN_FRACTION, MAX_FRACTION)
 
@@ -692,8 +543,6 @@ func _apply_visible(open: bool, immediate: bool) -> void:
 
 func _process(delta: float) -> void:
 	var cfg := _cfg()
-	_flush()
-
 	if _snap > 0:
 		if _follow:
 			_bar.value = _bar.max_value
@@ -714,7 +563,7 @@ func _process(delta: float) -> void:
 	elif not visible or _target_y < 0.0:
 		visible = _target_y >= 0.0
 
-	if not moving and _snap == 0 and _pending.is_empty():
+	if not moving and _snap == 0:
 		set_process(false)
 
 
@@ -727,8 +576,6 @@ func _notification(what: int) -> void:
 		_count.visible = not narrow
 		_apply_visible(controller.is_open(), true)
 
-
-# --- The grip ---------------------------------------------------------------
 
 func _draw_grip() -> void:
 	var w := 44.0
@@ -753,8 +600,6 @@ func _on_grip_input(event: InputEvent) -> void:
 		_layout()
 		accept_event()
 
-
-# --- Toolbar ----------------------------------------------------------------
 
 func _set_level(level: int) -> void:
 	if level == _min_level:
@@ -806,8 +651,6 @@ func _on_clear() -> void:
 		controller.buffer.clear()
 	_input.grab_focus()
 
-
-# --- Input ------------------------------------------------------------------
 
 func _on_submitted(text: String) -> void:
 	if controller == null:
@@ -877,8 +720,6 @@ func _set_text(text: String) -> void:
 	_clear_suggestions()
 
 
-# --- Completion -------------------------------------------------------------
-
 ## The strip under the output: what the box could become, kept current as the player types.
 ## Asked of the controller, never of a server -- completion is local names, see
 ## [GSConsoleRemote]. Hidden for an empty box, where it would only be a list of everything.
@@ -908,21 +749,9 @@ func _show_suggestions() -> void:
 		_suggest.visible = false
 		_suggest.clear()
 		return
-	var tails := _hint_tails(_cands)
-	var hex := _accent.to_html(false)
-	var sb := PackedStringArray()
-	for i in range(mini(tails.size(), MAX_SUGGESTIONS)):
-		var t := str(tails[i]).replace("[", "[lb]")
-		if i == _cand_sel:
-			sb.append("[bgcolor=#%s][color=#0b0e14] %s [/color][/bgcolor]" % [Color(_accent, 0.9).to_html(false), t])
-		else:
-			sb.append("[color=#%s]%s[/color]" % ["8d98ab", t])
-	var more := tails.size() - MAX_SUGGESTIONS
-	var line := "   ".join(sb)
-	if more > 0:
-		line += "   [color=#566075]+%d more[/color]" % more
+	var tails := GSConsoleStyle.tails(_cands, controller.common_prefix(_cands))
 	_suggest.clear()
-	_suggest.append_text("[color=#%s]Tab[/color]  %s" % [hex, line])
+	_suggest.append_text(GSConsoleStyle.suggestions(tails, _cand_sel, _accent, MAX_SUGGESTIONS))
 	_suggest.visible = true
 
 
@@ -958,27 +787,6 @@ func _complete(direction: int) -> void:
 	_input.text = _cands[_cand_sel]
 	_input.caret_column = _input.text.length()
 	_show_suggestions()
-
-
-## The part of each candidate that differs, for the strip under the output.
-##
-## Candidates are whole command lines, because that is what the box is replaced with. A
-## hint built from them repeats the command word once per candidate -- `kick Alice  kick
-## Bob  kick Carol` -- which is three times the width for none of the information. The
-## words every candidate already agrees on are the words already typed.
-func _hint_tails(candidates: PackedStringArray) -> PackedStringArray:
-	var shared := controller.common_prefix(candidates)
-	var cut := shared.rfind(" ") + 1
-
-	if cut <= 0:
-		return candidates
-
-	var out := PackedStringArray()
-
-	for c in candidates:
-		out.append(c.substr(cut))
-
-	return out
 
 
 ## Whether the console currently wants the keyboard.

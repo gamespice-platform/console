@@ -49,7 +49,4 @@ addons/gs_console/runtime/gs_console_kit.gd::local_source::alloc	1
 addons/gs_console/runtime/gs_console_kit.gd::local_source::dynamic_call	7
 addons/gs_console/runtime/gs_console_kit.gd::local_source::string_build	2
 addons/gs_console/runtime/gs_console_panel.gd::_apply_visible::dynamic_call	1
-addons/gs_console/runtime/gs_console_panel.gd::_complete::alloc	1
 addons/gs_console/runtime/gs_console_panel.gd::_complete::string_build	1
-addons/gs_console/runtime/gs_console_panel.gd::_decorate::string_build	4
-addons/gs_console/runtime/gs_console_panel.gd::_redraw::string_build	1

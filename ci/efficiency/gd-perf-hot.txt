@@ -16,3 +16,6 @@ addons/gs_console/runtime/gs_console_panel.gd
 
 # Run once or per event (specs, validation, parsing, serialization), not per frame:
 cold+: ^(from_.*|to_.*|describe.*|specs|cvar_specs|set_cvar|follow_cvars|validate.*|parse_.*|_parse_.*|serialize.*|deserialize.*|save.*|_save.*|open.*|close.*|start.*|stop.*|connect.*|disconnect.*)$
+# The panel's text and chrome: building bbcode for a line, and styling widgets once, is the job.
+# Lines are batched once per frame, never per keystroke or per tick.
+cold+: ^(_on_line|since|format|highlight|_flush|_rebuild|_refresh_chrome|_show_suggestions|line_edit|button|suggestions|tails)$
