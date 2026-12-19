@@ -24,7 +24,7 @@ So the split is: **gs-server's console is the machine that decides; gs-console i
 - **The suggester uses a bounded edit distance**, with a prefix match kept as a special case worth zero. The commonest typo (`mastervolume` for `master_volume`) shares no leading substring, so a prefix suggester was empty exactly when needed.
 - **`GSConsoleBuffer.new(n)` holds exactly n lines** (floored at 1). A capacity that is not the number given reads as a bug in the ring.
 - **Log mirroring is off by default** (`mirror_log`): a dedicated server at DEBUG produces more lines than a player can read.
-- **No theme**: this ships a `StyleBoxFlat` built in code and nothing else, GameSpice UI's rule.
+- **No theme resource**: every style is a `StyleBoxFlat` built in code, GameSpice UI's rule; the look is driven by `GSConsoleConfig`.
 
 ## Argument completion
 
@@ -34,3 +34,13 @@ The panel asks the sources once the input contains a space; a source with nothin
 - **Candidates are whole lines**, because `_complete()` replaces the input box with the one it picked; an argument-only candidate would take the command word with it. The hint line strips the words every candidate agrees on, so three players read `Alice  Amber  Bob`.
 
 The other half of this seam is GameSpice Server's `GSConsole.complete()` delegating to `GSConCommand.completer`.
+
+## The panel: follow, don't redraw
+
+The old panel cleared its `RichTextLabel` and re-appended the whole tail on every new line, with `scroll_following` on, so a player reading history was dragged to the bottom on every message. The panel now:
+
+- **Appends incrementally.** Buffer entries carry a monotonic `seq`; the panel remembers the last one drawn and asks `since(seq, min_level)` once per frame. Lines that arrive in one frame are one append.
+- **Owns follow.** `_follow` changes only when the *user* scrolls (`_on_scrolled`); a `_snap` counter pins the view to the bottom for a few frames after layout, so the engine's own scroll changes are not mistaken for the user's. While scrolled up, arriving lines are counted (`_unread`) and shown on a "↓ N new" pill; the view does not move.
+- **Rebuilds rarely**: level filter, search, clear (`cleared` signal), trim, or reopening after being dirty. The scroll position is restored after a rebuild. Trimming has hysteresis (`TRIM_SLACK`), and while scrolled up it waits for 3x `visible_lines`.
+- **Shortcuts**: Ctrl+L clear, Ctrl+F filter box, Ctrl+Home/End, PageUp/PageDown, Ctrl+C copies the output selection when the input has none. Tab fills the common prefix then cycles candidates; Shift+Tab reverses. The strip under the output shows live candidates.
+- **Look**: toolbar (level chips, filter with highlight, count, Copy, Clear), timestamps and level tags, rounded corners, a drag grip that writes `height_fraction`. Colours come from `GSConsoleConfig` (`accent_color`, `corner_radius`, `show_timestamps`, `show_toolbar`, `resizable`).

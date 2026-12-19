@@ -27,7 +27,7 @@ cp -r console/addons/gs_console your-project/addons/   # then enable the plugin
 | `GSConsoleKit` | The console a game client builds, built in one call: the key, the panel, `help`, `clear`, `settings`, every setting by its own name, and the server's console when one is running in this process. |
 | `GSConsoleLine` | Splitting a console line, and hiding the half of it that is a secret. |
 | `GSConsoleLocal` | The client's own commands and variables. |
-| `GSConsolePanel` | The console on screen. Built in code, themed by nothing, drawn by the engine. |
+| `GSConsolePanel` | The console on screen. Built in code: toolbar with level filter and search, timestamps, suggestion strip, resize grip, and a scroll position that stays where the player left it. |
 | `GSConsoleProfileEdit` | The `profile_edit` command: live edits to GameSpice Core's [GSProfileRuntime], from a console. |
 | `GSConsoleRemote` | A source that puts the line on a wire: RCON, a chat command, a module's own message. |
 | `GSConsoleSource` | Something a console line can be sent to. |

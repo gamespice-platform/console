@@ -17,3 +17,7 @@ Typing at a real console later found the prefix-only suggester empty for `master
 ## The guard that was always red
 
 `CHECKS` once said 89 while the suite ran 93, so every run ended `ERROR: 93 checks ran, 89 expected` and exited 1: the guard against a section aborting part-way, permanently firing about nothing. A check that is always red is one nobody reads. Update `CHECKS` in the same commit as any test you add.
+
+## Scrolling up was undone by every new line
+
+The panel rebuilt the whole output on each `line_appended` with `scroll_following` on, so reading history while the game logged dragged the view to the bottom. The fix is structural, not a flag: incremental appends, follow state owned by user scrolling, and an unread pill ([design](design.md#the-panel-follow-dont-redraw)). The suite scrolls up, adds lines and asserts the scroll value did not move.

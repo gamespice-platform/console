@@ -13,8 +13,8 @@ extends Node
 
 const FakeSettings := preload("res://fixtures/fake_settings.gd")
 
-const SECTIONS := 10
-const CHECKS := 125
+const SECTIONS := 11
+const CHECKS := 143
 
 var _passed := 0
 var _failed := 0
@@ -42,6 +42,7 @@ func _run() -> void:
 	_test_controller()
 	await _test_panel_is_not_zero_sized()
 	await _test_kit()
+	await _test_panel_scrolling()
 	_test_profile_edit()
 
 	_line("")
@@ -573,6 +574,10 @@ func _test_panel_is_not_zero_sized() -> void:
 	c.setup()
 	c.add_source(GSConsoleLocal.new())
 
+	# A headless window is 64 x 64, which no console fits inside; give it a real screen.
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(1280, 720)
 	var panel := GSConsolePanel.new()
 	panel.controller = c
 	add_child(panel)
@@ -604,6 +609,7 @@ func _test_panel_is_not_zero_sized() -> void:
 
 	panel.queue_free()
 	c.queue_free()
+	window.size = old_size
 
 
 # --- 9 ----------------------------------------------------------------------
@@ -648,6 +654,110 @@ func _test_kit() -> void:
 	host.queue_free()
 	await get_tree().process_frame
 	GSRegistry.unregister_instance(&"gs_self_mute", self_mute)
+
+
+# --- 10 ---------------------------------------------------------------------
+
+## The bug that prompted the redesign: scroll up to read, and the next line threw you back.
+func _test_panel_scrolling() -> void:
+	_section("Reading up is left alone, following resumes at the bottom, filters and search")
+
+	var buf := GSConsoleBuffer.new(50, 8)
+	var cleared := [0]
+	buf.cleared.connect(func() -> void: cleared[0] += 1)
+	buf.append("a")
+	var mark := buf.last_seq()
+	buf.append("b")
+	buf.append("loud", GSConsoleBuffer.Level.WARN)
+	_check(buf.since(mark).size() == 2 and buf.since(mark)[0]["text"] == "b", "since() returns only what came after")
+	_check(buf.since(mark, GSConsoleBuffer.Level.WARN).size() == 1, "and honours a level")
+	_check(buf.since(buf.last_seq()).is_empty(), "and nothing when the view is caught up")
+	buf.clear()
+	_check(cleared[0] == 1 and buf.last_seq() == 3, "clear() announces itself and the sequence keeps counting")
+
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(1280, 720)
+	var c := GSConsoleController.new()
+	c.register_as_service = false
+	add_child(c)
+	c.setup()
+	c.config.slide_seconds = 0.0
+	var panel := GSConsolePanel.new()
+	panel.controller = c
+	add_child(panel)
+	await get_tree().process_frame
+	c.open()
+	for i in range(300):
+		c.print_line("line %d" % i)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var bar: VScrollBar = panel._bar
+	_check(bar.max_value > bar.page, "300 lines overflow the output")
+	_check(panel._follow and panel._at_bottom(), "a console nobody has scrolled follows new lines")
+
+	panel._scroll_by(-400.0)
+	var held := bar.value
+	_check(not panel._follow and held < bar.max_value - bar.page, "scrolling up stops following")
+	c.print_line("while reading 1")
+	c.print_line("while reading 2", GSConsoleBuffer.Level.WARN)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(absf(bar.value - held) < 1.0, "a line arriving does not move the view (%s -> %s)" % [held, bar.value])
+	_check(panel._unread == 2 and panel._jump.visible, "it counts what arrived below and offers a way down")
+
+	panel._jump_to_bottom()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(panel._at_bottom() and panel._unread == 0 and not panel._jump.visible, "the jump returns to the bottom and clears the count")
+
+	c.print_line("after jump")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(panel._at_bottom(), "and following resumes")
+
+	panel._set_level(GSConsoleBuffer.Level.WARN)
+	_check(panel._drawn == 1, "the WARN filter shows only warnings (%d)" % panel._drawn)
+	panel._set_level(GSConsoleBuffer.Level.TRACE)
+	panel._search.text = "reading"
+	panel._on_search_changed("reading")
+	_check(panel._drawn == 2, "a search shows only matching lines (%d)" % panel._drawn)
+	c.print_line("another reading")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(panel._drawn == 3, "and a line that matches is added to a filtered view")
+	panel._search.text = ""
+	panel._on_search_changed("")
+
+	for i in range(900):
+		c.print_line("flood %d" % i)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(panel._drawn <= int(panel.visible_lines * 1.25) + 1, "a flood is trimmed back while following (%d drawn)" % panel._drawn)
+
+	c.buffer.clear()
+	await get_tree().process_frame
+	_check(panel._showing_empty and panel._drawn == 0, "clearing empties the view, with a hint")
+	c.print_line("fresh")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not panel._showing_empty and panel._drawn == 1, "and the next line replaces the hint")
+
+	c.print_line("] help")
+	# Completion strip.
+	panel._input.text = "he"
+	panel._on_input_changed("he")
+	_check(panel._cands.size() == 0 or panel._suggest.visible == (not panel._cands.is_empty()), "the suggestion strip tracks the candidates")
+
+	panel.queue_free()
+	c.queue_free()
+	window.size = old_size
 
 
 class KitSelfMute extends RefCounted:

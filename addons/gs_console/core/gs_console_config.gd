@@ -91,6 +91,22 @@ extends GSConfig
 
 @export_range(6, 48, 1) var font_size: int = 14
 
+## The highlight colour: prompt, caret, active filter, the bottom edge, echoed input.
+@export var accent_color: Color = Color(0.36, 0.78, 1.0)
+
+## Rounded corners on the bottom of the console, in pixels. Zero for square.
+@export_range(0, 32, 1) var corner_radius: int = 12
+
+## A dim time (minutes:seconds since the game started) before each line.
+@export var show_timestamps: bool = true
+
+## The row of level filters, search, copy and clear above the output.
+@export var show_toolbar: bool = true
+
+## Whether the bottom edge can be dragged to resize the console. The result is kept in
+## [member height_fraction] for the session.
+@export var resizable: bool = true
+
 
 func env_prefix() -> String:
 	return "GS_CONSOLE_"

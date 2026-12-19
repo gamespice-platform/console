@@ -56,10 +56,11 @@ The family's two steps ([family CLAUDE.md](../../CLAUDE.md#validating-anything))
 - The console does not pause the game, and a failed statement does not stop the next. [design](docs/design.md#decisions)
 - `sm` (the player's block list) is a kit command found by registry name or GameSpice Chat's script path, never named. [kit](docs/console-kit.md)
 - In a game, register the panel as one of the menu's overlays (`GSConsoleKit` does), or typing walks the player. [kit](docs/console-kit.md)
+- The panel appends incrementally and never re-renders on `line_appended`; follow is changed only by the user scrolling. [design](docs/design.md#the-panel-follow-dont-redraw)
 - A test that captures a local in a lambda captures it by value: capture an `Array`. [history](docs/history.md#what-building-it-found)
 
 ## Things deliberately not here
 
 - **A command system.** GameSpice Server's console is the one.
-- **A theme.** A `StyleBoxFlat` built in code and nothing else.
+- **A theme resource.** `StyleBoxFlat`s built in code, driven by `GSConsoleConfig`.
 - **Log mirroring on by default.** `mirror_log` is off: a server at DEBUG is a wall of noise.

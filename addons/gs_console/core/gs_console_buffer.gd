@@ -15,6 +15,9 @@ enum Level { TRACE, DEBUG, INFO, WARN, ERROR, ECHO }
 
 const LEVEL_NAMES: Array[String] = ["trace", "debug", "info", "warn", "error", "echo"]
 
+## The scrollback was emptied. A view that appends incrementally has to start over.
+signal cleared()
+
 var capacity: int = 2048
 var history_capacity: int = 128
 
@@ -23,6 +26,10 @@ var history_capacity: int = 128
 # permanently full. Until it is full _head stays 0 and the array is simply in order.
 var _lines: Array[Dictionary] = []
 var _head: int = 0
+# Count of every line ever appended; each entry carries its own as "seq". A view remembers
+# the last one it drew and asks for what came after (see since()), so it never has to
+# redraw the whole ring because one line arrived.
+var _seq: int = 0
 var _history: PackedStringArray = PackedStringArray()
 var _history_cursor: int = -1
 var _draft: String = ""
@@ -40,7 +47,9 @@ func _init(p_capacity: int = 2048, p_history: int = 128) -> void:
 
 func append(text: String, level: Level = Level.INFO) -> void:
 	for one in text.split("\n"):
+		_seq += 1
 		var entry := {
+			"seq": _seq,
 			"text": one,
 			"level": int(level),
 			"at": Time.get_ticks_msec(),
@@ -120,9 +129,28 @@ func tail(count: int, min_level: Level = Level.TRACE, contains: String = "") -> 
 	return out
 
 
+## Sequence number of the newest line ever appended (0 before the first).
+func last_seq() -> int:
+	return _seq
+
+
+## Every line newer than [param seq], oldest first, at or above [param min_level]; at most
+## [param limit] of them (the newest ones). What an incremental view draws on each frame.
+func since(seq: int, min_level: Level = Level.TRACE, limit: int = 1000) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in range(_lines.size() - 1, -1, -1):
+		var l := _at(i)
+		if int(l["seq"]) <= seq or out.size() >= limit:
+			break
+		if int(l["level"]) >= int(min_level):
+			out.push_front(l)
+	return out
+
+
 func clear() -> void:
 	_lines.clear()
 	_head = 0
+	cleared.emit()
 
 
 ## Every line as plain text, for a bug report or a `condump`.
