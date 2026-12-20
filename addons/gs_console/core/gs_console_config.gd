@@ -94,6 +94,11 @@ extends GSConfig
 ## The highlight colour: prompt, caret, active filter, the bottom edge, echoed input.
 @export var accent_color: Color = Color(0.36, 0.78, 1.0)
 
+## Optional look: a GSUiTheme (or any Resource with the same property names) to take the
+## chip radii, shadow, level tag colours and so on from. Null is the built-in console look,
+## which GSUiTheme.console() matches. gs-console does not depend on gs-ui; this is read by name.
+@export var theme: Resource = null
+
 ## Rounded corners on the bottom of the console, in pixels. Zero for square.
 @export_range(0, 32, 1) var corner_radius: int = 12
 

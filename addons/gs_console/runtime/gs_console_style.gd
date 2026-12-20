@@ -5,6 +5,25 @@ extends RefCounted
 ## for one line. No state; everything a style needs is passed in.
 
 
+## Optional look source, duck-typed so gs-console needs no gs-ui: any Object with the same
+## property names as GSUiTheme (radius_chip, radius_pill, shadow_color, shadow_size, border_bottom,
+## tag_error, tag_warn, tag_debug, tag_trace, tag_stamp, tag_chip_ink, tag_hint, tag_more).
+## Null, or a property it lacks, means the built-in console value. The panel sets it from
+## [member GSConsoleConfig.theme] before it builds.
+static var theme: Object = null
+
+
+static func _tv(prop: StringName, fallback: Variant) -> Variant:
+	if theme == null:
+		return fallback
+	var v: Variant = theme.get(prop)
+	return fallback if v == null else v
+
+
+static func _tag(prop: StringName, fallback: String) -> String:
+	return "#" + (_tv(prop, Color(fallback)) as Color).to_html(false)
+
+
 static func spacer(width: float) -> Control:
 	var s := Control.new()
 	s.custom_minimum_size = Vector2(width, 0)
@@ -14,7 +33,7 @@ static func spacer(width: float) -> Control:
 static func line_edit(edit: LineEdit, font: Font, accent: Color, size: int, pad: int, bare: bool = false) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0, 0, 0, 0.0 if bare else 0.28)
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(int(_tv(&"radius_chip", 6)))
 	box.content_margin_left = pad
 	box.content_margin_right = pad
 	box.content_margin_top = 3
@@ -40,7 +59,7 @@ static func button(b: Button, font: Font, accent: Color, font_size: int, solid: 
 	var make := func(bg: Color, border: Color) -> StyleBoxFlat:
 		var s := StyleBoxFlat.new()
 		s.bg_color = bg
-		s.set_corner_radius_all(14 if solid else 6)
+		s.set_corner_radius_all(int(_tv(&"radius_pill", 14)) if solid else int(_tv(&"radius_chip", 6)))
 		s.set_border_width_all(1)
 		s.border_color = border
 		s.content_margin_left = 10
@@ -76,23 +95,23 @@ static func line(level: int, at_ms: int, raw: String, accent: Color, needle: Str
 	var head := ""
 	if stamps:
 		var s := at_ms / 1000
-		head = "[color=#4b5466]%d:%02d[/color]  " % [s / 60, s % 60]
+		head = "[color=%s]%d:%02d[/color]  " % [_tag(&"tag_stamp", "4b5466"), s / 60, s % 60]
 
 	var tag := "    "
 	var color := ""
 	match level:
 		GSConsoleBuffer.Level.ERROR:
 			tag = "ERR "
-			color = "#ff7a7a"
+			color = _tag(&"tag_error", "ff7a7a")
 		GSConsoleBuffer.Level.WARN:
 			tag = "WRN "
-			color = "#ffc857"
+			color = _tag(&"tag_warn", "ffc857")
 		GSConsoleBuffer.Level.DEBUG:
 			tag = "DBG "
-			color = "#7c879a"
+			color = _tag(&"tag_debug", "7c879a")
 		GSConsoleBuffer.Level.TRACE:
 			tag = "TRC "
-			color = "#667184"
+			color = _tag(&"tag_trace", "667184")
 		GSConsoleBuffer.Level.ECHO:
 			tag = "›   "
 			color = "#" + hex
@@ -123,8 +142,8 @@ static func highlight(text: String, accent: Color, needle: String) -> String:
 		if at < 0:
 			break
 		out += text.substr(from, at - from).replace("[", "[lb]")
-		out += "[bgcolor=#%s][color=#0b0e14]%s[/color][/bgcolor]" % [
-			Color(accent, 0.9).to_html(false), text.substr(at, low.length()).replace("[", "[lb]")]
+		out += "[bgcolor=#%s][color=%s]%s[/color][/bgcolor]" % [
+			Color(accent, 0.9).to_html(false), _tag(&"tag_chip_ink", "0b0e14"), text.substr(at, low.length()).replace("[", "[lb]")]
 		from = at + low.length()
 	return out + text.substr(from).replace("[", "[lb]")
 
@@ -136,12 +155,12 @@ static func suggestions(tails: PackedStringArray, selected: int, accent: Color, 
 	for i in range(mini(tails.size(), max_shown)):
 		var word := str(tails[i]).replace("[", "[lb]")
 		if i == selected:
-			parts.append("[bgcolor=#%s][color=#0b0e14] %s [/color][/bgcolor]" % [Color(accent, 0.9).to_html(false), word])
+			parts.append("[bgcolor=#%s][color=%s] %s [/color][/bgcolor]" % [Color(accent, 0.9).to_html(false), _tag(&"tag_chip_ink", "0b0e14"), word])
 		else:
-			parts.append("[color=#8d98ab]%s[/color]" % word)
+			parts.append("[color=%s]%s[/color]" % [_tag(&"tag_hint", "8d98ab"), word])
 	var out := "[color=#%s]Tab[/color]  %s" % [accent.to_html(false), "   ".join(parts)]
 	if tails.size() > max_shown:
-		out += "   [color=#566075]+%d more[/color]" % (tails.size() - max_shown)
+		out += "   [color=%s]+%d more[/color]" % [_tag(&"tag_more", "566075"), tails.size() - max_shown]
 	return out
 
 
@@ -150,11 +169,11 @@ static func panel_box(cfg: GSConsoleConfig) -> StyleBoxFlat:
 	style.bg_color = Color(0.055, 0.062, 0.078, cfg.background_opacity)
 	style.border_color = Color(1, 1, 1, 0.07)
 	style.set_border_width_all(1)
-	style.border_width_bottom = 2
+	style.border_width_bottom = int(_tv(&"border_bottom", 2))
 	style.corner_radius_bottom_left = cfg.corner_radius
 	style.corner_radius_bottom_right = cfg.corner_radius
-	style.shadow_color = Color(0, 0, 0, 0.45)
-	style.shadow_size = 18
+	style.shadow_color = _tv(&"shadow_color", Color(0, 0, 0, 0.45))
+	style.shadow_size = int(_tv(&"shadow_size", 18))
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 8

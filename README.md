@@ -75,6 +75,19 @@ if panel.has_keyboard_focus():
 
 See [docs/console-kit.md](docs/console-kit.md).
 
+## Theme
+
+The console look is the default. To share it with the scoreboard and settings screens, assign a `GSUiTheme` (gs-ui) to `GSConsoleConfig.theme`; gs-console reads it by property name and needs no gs-ui.
+
+| Property read | Used for |
+| --- | --- |
+| `radius_chip`, `radius_pill` | ghost and solid button corners, field corners |
+| `shadow_color`, `shadow_size`, `border_bottom` | the panel box |
+| `tag_error`, `tag_warn`, `tag_debug`, `tag_trace`, `tag_stamp` | level tags and timestamps |
+| `tag_chip_ink`, `tag_hint`, `tag_more` | search highlight and the suggestion strip |
+
+A property the theme lacks keeps the console value.
+
 ## Design choices
 
 | Choice | Why |

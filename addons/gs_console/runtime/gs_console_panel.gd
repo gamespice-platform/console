@@ -46,7 +46,6 @@ signal closed()
 @export_range(4, 5000, 1) var visible_lines: int = 600
 
 ## Suggestions shown under the output at once.
-const MAX_SUGGESTIONS := 8
 ## Slack before the view is trimmed back to [member visible_lines], so a busy log rebuilds
 ## the label once per quarter-buffer rather than once per line.
 const TRIM_SLACK := 1.25
@@ -99,9 +98,7 @@ var _restore_to := -1.0
 
 # Suggestion state: what the box held when the list was built, the list, and the one Tab
 # has cycled to (-1 for none).
-var _cands := PackedStringArray()
-var _cand_base := ""
-var _cand_sel := -1
+var _sugg := GSConsoleSuggest.new()
 
 var _current_y := 0.0
 var _target_y := 0.0
@@ -132,6 +129,7 @@ func _cfg() -> GSConsoleConfig:
 func _build() -> void:
 	var cfg := _cfg()
 	_accent = cfg.accent_color
+	GSConsoleStyle.theme = cfg.theme
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(_MONO)
 
@@ -171,8 +169,11 @@ func _build() -> void:
 	_suggest.add_theme_font_override("normal_font", _font)
 	_suggest.add_theme_font_size_override("normal_font_size", maxi(8, cfg.font_size - 1))
 	column.add_child(_suggest)
+	_sugg.label = _suggest
+	_sugg.accent = _accent
 
 	column.add_child(_build_input_row(cfg))
+	_sugg.input = _input
 
 	_grip = Control.new()
 	_grip.custom_minimum_size = Vector2(0, 12)
@@ -720,73 +721,18 @@ func _set_text(text: String) -> void:
 	_clear_suggestions()
 
 
-## The strip under the output: what the box could become, kept current as the player types.
-## Asked of the controller, never of a server -- completion is local names, see
-## [GSConsoleRemote]. Hidden for an empty box, where it would only be a list of everything.
+## The strip under the output, kept current as the player types (see [GSConsoleSuggest]).
 func _refresh_suggestions() -> void:
-	var partial := _input.text.lstrip(" \t")
-	if partial == "" or controller == null:
-		_clear_suggestions()
-		return
-	_cand_base = partial
-	_cands = controller.complete(partial)
-	_cand_sel = -1
-	_show_suggestions()
+	_sugg.refresh(controller)
 
 
 func _clear_suggestions() -> void:
-	_cands = PackedStringArray()
-	_cand_sel = -1
-	_cand_base = ""
-	if _suggest != null:
-		_suggest.visible = false
-		_suggest.clear()
-
-
-func _show_suggestions() -> void:
-	# One candidate that is the box already is not a suggestion.
-	if _cands.is_empty() or (_cands.size() == 1 and _cands[0] == _input.text.lstrip(" \t")):
-		_suggest.visible = false
-		_suggest.clear()
-		return
-	var tails := GSConsoleStyle.tails(_cands, controller.common_prefix(_cands))
-	_suggest.clear()
-	_suggest.append_text(GSConsoleStyle.suggestions(tails, _cand_sel, _accent, MAX_SUGGESTIONS))
-	_suggest.visible = true
+	_sugg.clear()
 
 
 ## Tab: fill in as far as every candidate agrees, then cycle through them.
-##
-## What a shell does, and its absence is what makes a homemade console feel homemade. The
-## list is kept while cycling, because rebuilding it from the candidate just filled in
-## would collapse it to that one entry.
 func _complete(direction: int) -> void:
-	# Left only. A trailing space is the difference between completing the command that is
-	# already typed and completing its first argument, and `strip_edges()` erases it.
-	if _cands.is_empty() or _cand_sel < 0:
-		_refresh_suggestions()
-	if _cands.is_empty():
-		return
-	# Argument completion belongs to whoever knows what the argument means, and only some
-	# sources do -- the controller asks them all and a source with none answers nothing.
-	if _cands.size() == 1:
-		_set_text(_cands[0] + " ")
-		return
-
-	if _cand_sel < 0:
-		var prefix := controller.common_prefix(_cands)
-		if prefix.length() > _cand_base.length():
-			_input.text = prefix
-			_input.caret_column = prefix.length()
-			_refresh_suggestions()
-			return
-		_cand_sel = 0 if direction > 0 else _cands.size() - 1
-	else:
-		_cand_sel = posmod(_cand_sel + direction, _cands.size())
-
-	_input.text = _cands[_cand_sel]
-	_input.caret_column = _input.text.length()
-	_show_suggestions()
+	_sugg.complete(direction, controller)
 
 
 ## Whether the console currently wants the keyboard.

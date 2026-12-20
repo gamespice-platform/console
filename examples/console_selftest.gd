@@ -14,8 +14,8 @@ extends Node
 const FakeSettings := preload("res://fixtures/fake_settings.gd")
 const PanelChecks := preload("res://examples/console_panel_checks.gd")
 
-const SECTIONS := 11
-const CHECKS := 143
+const SECTIONS := 12
+const CHECKS := 150
 
 var _passed := 0
 var _failed := 0
@@ -45,6 +45,7 @@ func _run() -> void:
 	await _test_kit()
 	await PanelChecks.new(self).run()
 	_test_profile_edit()
+	_test_theme()
 
 	_line("")
 	_line("%d sections, %d passed, %d failed" % [_section_count, _passed, _failed])
@@ -726,6 +727,29 @@ func _test_profile_edit() -> void:
 	_check(local.execute("profile_edit reset_key npc zombie health").ok, "reset_key runs")
 	_check(GSConsoleProfileEdit.parse_value("2.5") == 2.5 and GSConsoleProfileEdit.parse_value("true") == true, "values are typed by their look")
 	_check(GSConsoleProfileEdit.parse_value("[1,2]") is Array and GSConsoleProfileEdit.parse_value("hi") == "hi", "JSON lists and plain text")
+
+
+func _test_theme() -> void:
+	_section("An optional theme restyles the console; none leaves the console look")
+	GSConsoleStyle.theme = null
+	var plain := GSConsoleStyle.line(GSConsoleBuffer.Level.ERROR, 0, "x", Color.WHITE, "", false)
+	_check(plain.contains("#ff7a7a"), "no theme: error tag is the console red")
+	var box := GSConsoleStyle.panel_box(GSConsoleConfig.new())
+	_check(box.shadow_size == 18 and box.border_width_bottom == 2, "no theme: shadow 18, bottom border 2")
+	var t := Resource.new()
+	t.set_script(_ThemeStub)
+	GSConsoleStyle.theme = t
+	var themed := GSConsoleStyle.line(GSConsoleBuffer.Level.ERROR, 0, "x", Color.WHITE, "", false)
+	_check(themed.contains("#00ff00") and not themed.contains("#ff7a7a"), "theme: error tag follows tag_error")
+	_check(GSConsoleStyle.panel_box(GSConsoleConfig.new()).shadow_size == 30, "theme: shadow_size follows")
+	_check(GSConsoleStyle.panel_box(GSConsoleConfig.new()).border_width_bottom == 2, "theme lacking a property keeps the console value")
+	var cfg := GSConsoleConfig.new()
+	_check(cfg.theme == null, "config theme defaults to null")
+	GSConsoleStyle.theme = null
+	_check(GSConsoleStyle.suggestions(PackedStringArray(["a"]), 0, Color.WHITE, 5).contains("#0b0e14"), "no theme: chip ink is the console ink")
+
+
+const _ThemeStub := preload("res://examples/console_theme_stub.gd")
 
 
 func _section(title: String) -> void:

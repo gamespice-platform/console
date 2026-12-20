@@ -109,5 +109,5 @@ func _filters() -> void:
 	_c.print_line("] help")
 	_panel._input.text = "he"
 	_panel._on_input_changed("he")
-	t._check(_panel._cands.size() == 0 or _panel._suggest.visible == (not _panel._cands.is_empty()), "the suggestion strip tracks the candidates")
+	t._check(_panel._sugg.cands.size() == 0 or _panel._suggest.visible == (not _panel._sugg.cands.is_empty()), "the suggestion strip tracks the candidates")
 

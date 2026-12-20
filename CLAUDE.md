@@ -63,5 +63,5 @@ The family's two steps ([family CLAUDE.md](../../CLAUDE.md#validating-anything))
 ## Things deliberately not here
 
 - **A command system.** GameSpice Server's console is the one.
-- **A theme resource.** `StyleBoxFlat`s built in code, driven by `GSConsoleConfig`.
+- **A theme resource of its own.** `StyleBoxFlat`s are built in code, driven by `GSConsoleConfig`. The optional `GSConsoleConfig.theme` (a `GSUiTheme`, read by property name, never typed, so no gs-ui dependency) supplies chip radii, shadow, bottom border and level tag colours; null is the built-in console look, which `GSUiTheme.console()` matches.
 - **Log mirroring on by default.** `mirror_log` is off: a server at DEBUG is a wall of noise.
