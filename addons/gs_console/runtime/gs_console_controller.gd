@@ -143,7 +143,7 @@ func submit(line: String) -> GSResult:
 	var last := GSResult.success("")
 	for statement in GSConsoleLine.split_statements(trimmed):
 		last = _run_one(statement)
-		buffer.append_result(last)
+		_append_result(last)
 	return last
 
 
@@ -415,6 +415,14 @@ func print_lines(
 func _append(text: String, level: GSConsoleBuffer.Level) -> void:
 	buffer.append(text, level)
 	line_appended.emit(text, int(level))
+
+
+## A reply is announced like any line, or a view draws it only when the next one arrives.
+func _append_result(result: GSResult) -> void:
+	var from := buffer.last_seq()
+	buffer.append_result(result)
+	for line: Dictionary in buffer.since(from):
+		line_appended.emit(line["text"], line["level"])  # perf-lint: allow emit_in_loop once per typed command
 
 
 func _attach_log_mirror() -> void:

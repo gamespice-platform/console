@@ -15,7 +15,7 @@ const FakeSettings := preload("res://fixtures/fake_settings.gd")
 const PanelChecks := preload("res://examples/console_panel_checks.gd")
 
 const SECTIONS := 12
-const CHECKS := 150
+const CHECKS := 151
 
 var _passed := 0
 var _failed := 0
@@ -438,10 +438,8 @@ func _test_controller() -> void:
 
 	c.submit("say hello; boom; say goodbye")
 	_check(says.size() == 2, "a failing statement does not stop the ones after it")
-	_check(
-		c.buffer.to_text().contains("it broke"),
-		"and the failure is in the scrollback"
-	)
+	_check(c.buffer.to_text().contains("it broke"), "and the failure is in the scrollback")
+	_check_reply_announced(c)
 
 	var before := c.buffer.line_count()
 	c.submit("   ")
@@ -549,6 +547,16 @@ func _test_controller() -> void:
 	tree.paused = false
 
 	c.queue_free()
+
+
+## A view draws on the signal, so the last reply needs its own.
+func _check_reply_announced(c: GSConsoleController) -> void:
+	var heard := PackedStringArray()
+	var hear := func(text: String, _level: int) -> void: heard.append(text)
+	c.line_appended.connect(hear)
+	c.submit("boom")
+	c.line_appended.disconnect(hear)
+	_check(heard.size() > 1 and "\n".join(heard).contains("it broke"), "a reply is announced")
 
 
 func _test_panel_is_not_zero_sized() -> void:
