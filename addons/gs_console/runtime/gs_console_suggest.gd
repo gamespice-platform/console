@@ -6,6 +6,8 @@ extends RefCounted
 ## Asked of the controller, never of a server -- completion is local names, see [GSConsoleRemote]. Hidden for an empty box, where it would only be a list of everything.
 
 const MAX_SUGGESTIONS := 8
+## How many Tab cycles through. A list of weapons is longer than the controller's default.
+const MAX_CANDIDATES := 256
 
 var input: LineEdit = null
 var label: RichTextLabel = null
@@ -21,7 +23,7 @@ func refresh(controller: GSConsoleController) -> void:
 		clear()
 		return
 	base = partial
-	cands = controller.complete(partial)
+	cands = controller.complete(partial, MAX_CANDIDATES)
 	selected = -1
 	show_list(controller)
 
