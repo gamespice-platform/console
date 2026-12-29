@@ -6,6 +6,12 @@ A GameSpice addon (MIT, built with Claude Code) with two offline headless tests,
 
 GameSpice Console is a console, not a command system. GameSpice Server already has commands, cvars, permissions, aliases and completion, and a second copy would drift. GameSpice Console owns the key, line editing, history, scrollback and drawing, and asks sources to run the line.
 
+## What it looks like
+
+![The console panel open over a scene](https://raw.githubusercontent.com/gamespice-platform/console/main/docs/console.jpg)
+
+The console panel open over a scene, in a demo scene with placeholder data.
+
 ## Install / Getting started
 
 1. Copy `addons/gs_console/` and `addons/gs_core/` into your project.
