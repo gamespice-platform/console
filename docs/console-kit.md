@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GSConsoleKit
 
 Four games (arena, Airdrift, playlot, hungario) once built a console by hand, the same ~60 lines each, and the rest had none, so a setting-shaped command like GameSpice Menu's `net_stat` could be typed in only four games. `GSConsoleKit.build(host, settings, menu)` is those lines once: `help`, `clear`, `settings`, every key in the settings' schema bound by name (`bind_setting`, so a new setting is a new command with nothing to add), the in-process server's console unprefixed and last, and the panel on CanvasLayer 128.
