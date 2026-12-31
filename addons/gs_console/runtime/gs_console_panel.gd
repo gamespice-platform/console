@@ -1,5 +1,5 @@
 class_name GSConsolePanel
-extends Control
+extends GSSimConsolePanelNode
 
 ## The console on screen. Built in code, themed by nothing, drawn by the engine.
 ##
@@ -540,32 +540,6 @@ func _apply_visible(open: bool, immediate: bool) -> void:
 	else:
 		_input.release_focus()
 		_search.release_focus()
-
-
-func _process(delta: float) -> void:
-	var cfg := _cfg()
-	if _snap > 0:
-		if _follow:
-			_bar.value = _bar.max_value
-		elif _restore_to >= 0.0:
-			_bar.value = minf(_restore_to, _bar.max_value)
-		_snap -= 1
-		if _snap == 0:
-			_restore_to = -1.0
-			if _follow:
-				_bar.value = _bar.max_value
-
-	var moving := not is_equal_approx(_current_y, _target_y)
-	if moving:
-		var speed := (_height() / maxf(cfg.slide_seconds, 0.001)) * delta
-		_current_y = move_toward(_current_y, _target_y, speed)
-		_layout()
-		visible = true
-	elif not visible or _target_y < 0.0:
-		visible = _target_y >= 0.0
-
-	if not moving and _snap == 0:
-		set_process(false)
 
 
 func _notification(what: int) -> void:

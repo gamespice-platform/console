@@ -1,5 +1,5 @@
 class_name GSConsoleController
-extends Node
+extends GSSimConsoleControllerNode
 
 ## The console's whole behaviour, with no [Control] anywhere in it.
 ##
@@ -363,40 +363,6 @@ func toggle() -> void:
 		close()
 	else:
 		open()
-
-
-func _input(event: InputEvent) -> void:
-	if not enabled:
-		return
-
-	# An action first, so a rebinder can move it. A project with no such action falls
-	# through to the physical key, which is what an addon dropped into a project with no
-	# InputMap entries has to do.
-	if config.open_action != &"" and InputMap.has_action(config.open_action):
-		if event.is_action_pressed(config.open_action):
-			toggle()
-			get_viewport().set_input_as_handled()
-			return
-
-	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
-		return
-
-	# physical_keycode, not keycode. The console key is the one under Escape, and the
-	# character it produces is different on most of Europe -- binding the character means
-	# the console cannot be opened at all there, with nothing to show for it.
-	var physical := key.physical_keycode
-	if physical == config.open_physical_key or (
-		config.alternate_physical_key != 0 and physical == config.alternate_physical_key
-	):
-		toggle()
-		get_viewport().set_input_as_handled()
-		return
-
-	if _open and config.escape_closes and physical == KEY_ESCAPE:
-		close()
-		# Handled, so it does not also open a pause menu behind the console.
-		get_viewport().set_input_as_handled()
 
 
 # --- Output -----------------------------------------------------------------
