@@ -698,8 +698,8 @@ func _test_profile_edit() -> void:
 	_section("profile_edit builds a request and hands it to whoever decides")
 
 	var base := "user://console_profile_edit"
-	DirAccess.make_dir_recursive_absolute(base + "/addons/gs-npc/npc")
-	var f := FileAccess.open(base + "/addons/gs-npc/npc/zombie.yml", FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(base + "/addon/gs-npc/npc")
+	var f := FileAccess.open(base + "/addon/gs-npc/npc/zombie.yml", FileAccess.WRITE)
 	f.store_string("health: 50\n")
 	f.close()
 	var set := GSProfileSet.create("gs-npc", "mygame", "npc", [
