@@ -44,6 +44,7 @@ func add_command(name: StringName, help: String, fn: Callable) -> GSConsoleLocal
 ##
 ## [code]get_fn: () -> Variant[/code], [code]set_fn: (Variant) -> Variant[/code] where the
 ## return is a [GSResult] or anything.
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func add_var(
 	name: StringName, help: String, get_fn: Callable, set_fn: Callable = Callable()
 ) -> GSConsoleLocal:
