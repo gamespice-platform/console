@@ -371,6 +371,7 @@ func print_line(text: String, level: GSConsoleBuffer.Level = GSConsoleBuffer.Lev
 	_append(text, level)
 
 
+# hot-script: menu runs when a screen is built or refreshed. Per-tick work here: WRITE IT IN RUST.
 func print_lines(
 	lines: PackedStringArray, level: GSConsoleBuffer.Level = GSConsoleBuffer.Level.INFO
 ) -> void:
