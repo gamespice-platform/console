@@ -58,7 +58,6 @@ addons/gs_console/runtime/gs_console_controller.gd::_append_result::hot_gdscript
 addons/gs_console/runtime/gs_console_controller.gd::_apply_pause::hot_gdscript	12
 addons/gs_console/runtime/gs_console_controller.gd::_detach_log_mirror::hot_gdscript	3
 addons/gs_console/runtime/gs_console_controller.gd::_edit_distance::hot_gdscript	23
-addons/gs_console/runtime/gs_console_controller.gd::_input::hot_gdscript	20
 addons/gs_console/runtime/gs_console_controller.gd::_run_one::hot_gdscript	13
 addons/gs_console/runtime/gs_console_controller.gd::_suggest::hot_gdscript	19
 addons/gs_console/runtime/gs_console_controller.gd::add_source::hot_gdscript	2
@@ -84,7 +83,6 @@ addons/gs_console/runtime/gs_console_panel.gd::_draw_grip::hot_gdscript	5
 addons/gs_console/runtime/gs_console_panel.gd::_height::hot_gdscript	1
 addons/gs_console/runtime/gs_console_panel.gd::_jump_to_bottom::hot_gdscript	5
 addons/gs_console/runtime/gs_console_panel.gd::_layout::hot_gdscript	3
-addons/gs_console/runtime/gs_console_panel.gd::_process::hot_gdscript	21
 addons/gs_console/runtime/gs_console_panel.gd::_refresh_suggestions::hot_gdscript	1
 addons/gs_console/runtime/gs_console_panel.gd::_scroll_by::hot_gdscript	7
 addons/gs_console/runtime/gs_console_panel.gd::_set_level::hot_gdscript	6
